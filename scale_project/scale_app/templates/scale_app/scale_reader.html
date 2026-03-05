@@ -1,0 +1,2092 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block content %}
+
+    <style>
+    /* Minimal custom styles for specific elements */
+    .scanner-input-wrapper {
+        position: absolute;
+        left: -9999px;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+    }
+    
+    .bg-gradient-primary {
+        /* Use a subtle green gradient for primary background and avoid heavy shadow
+           so elements like the worker card and save button remain vibrant. */
+        background: linear-gradient(90deg, #28a745 0%, #20c997 100%);
+        color: #ffffff;
+        border: none;
+        box-shadow: none;
+    }
+    
+    .font-monospace {
+        font-family: 'SF Mono', Monaco, 'Courier New', monospace;
+    }
+    
+    .pagination-container {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 10px 15px;
+        border-top: 1px solid #dee2e6;
+    }
+    
+    .pagination-controls {
+        display: flex;
+        gap: 5px;
+    }
+    
+    .page-btn {
+        min-width: 35px;
+    }
+    
+    /* Product Grid Styles */
+    .product-card {
+        cursor: pointer;
+        transition: all 0.2s;
+        border: 2px solid transparent;
+        height: 100%;
+    }
+    .product-card:hover {
+        background-color: #f8f9fa;
+        border-color: #0d6efd;
+        transform: translateY(-2px);
+        box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+    }
+    .product-card.selected {
+        background-color: #e7f1ff;
+        border-color: #0d6efd;
+        border-width: 2px;
+    }
+    .category-badge {
+        font-size: 0.65rem;
+        padding: 0.25rem 0.5rem;
+    }
+    .product-grid-container {
+        max-height: 300px;
+        overflow-y: auto;
+        padding-right: 5px;
+    }
+
+    .btn-success.btn-lg {
+    background: linear-gradient(90deg, #28a745 0%, #20c997 100%);
+    border: none;
+    color: white;
+    transition: all 0.3s ease;
+    
+    }
+
+    .btn-success.btn-lg:hover {
+        background: linear-gradient(90deg, #218838 0%, #1e9c7c 100%);
+        transform: translateY(-1px);
+        box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+    }
+
+    .btn-success.btn-lg:active {
+        transform: translateY(0);
+        box-shadow: none;
+    }
+
+    .btn-success.btn-lg:disabled {
+        background: linear-gradient(90deg, #6c757d 0%, #5a6268 100%);
+        opacity: 0.65;
+        transform: none;
+        box-shadow: none;
+    }
+    </style>
+
+        <div class="card-header text-center">
+            <h1 class="card-title mb-0">Fuji FI10 Scale Reader</h1>
+        </div>
+        
+    <div class="card-body">
+    <div class="row">
+        <!-- LEFT SIDE: QR Scanner + Current Worker -->
+        <div class="col-lg-6 col-md-6">
+            
+            <!-- Scanner Info Card -->
+            <div class="card mb-3">
+                <div class="card-header text-center">
+                    <h4 class="card-title mb-0">
+                        <i class="icon-base ti ti-qrcode me-1"></i>
+                        QR Code Scanner
+                    </h4>
+                </div>
+                <div class="card-body">
+                    <div class="card mb-0">
+                        <div class="card-body">
+                            <div class="d-flex align-items-center">
+                                <span class="badge bg-success me-2" id="scanner-status-indicator"></span>
+                                <span id="scanner-status-text">
+                                    Scanner ready - Scan QR code anytime
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Current Worker Card -->
+            <div class="card mb-3" id="current-worker-info" style="display: none;">
+                <div class="card-header">
+                    <h5 class="card-title mb-0">Current Worker for Saving</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-6">
+                            <p class="mb-1">
+                                <strong>Name:</strong>
+                                <span id="current-worker-display-name" class="fw-bold">None</span>
+                            </p>
+                        </div>
+                        <div class="col-6">
+                            <p class="mb-1">
+                                <strong>ID:</strong>
+                                <span id="current-worker-display-id" class="fw-bold">-</span>
+                            </p>
+                        </div>
+                    </div>
+
+                    <button onclick="clearCurrentWorker()" class="btn btn-sm btn-danger mt-2">
+                        <i class="icon-base ti ti-x me-1"></i>
+                        Clear Worker
+                    </button>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- RIGHT SIDE: Flash Worker Card -->
+        <div class="col-lg-4 col-md-6">
+            <div id="worker-card"
+                 class="card bg-gradient-primary text-white text-center mb-3 p-4"
+                 style="display: none;">
+                <div class="card-body">
+                    <img id="worker-photo"
+                         class="rounded-circle mb-3"
+                         src=""
+                         alt="Worker"
+                         width="120"
+                         height="120">
+
+                    <h4 id="worker-name" class="card-title mb-2"></h4>
+                    <p class="fs-5 mb-0">
+                        ID: <span id="worker-id-value" class="fw-bold"></span>
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Hidden Scanner Input -->
+    <div class="scanner-input-wrapper">
+        <input type="text"
+               id="scanner-input"
+               autocomplete="off"
+               autocorrect="off"
+               autocapitalize="off"
+               spellcheck="false">
+    </div>
+</div>
+
+
+    <div class="row">
+        <!-- LEFT: Weighting Scale -->
+        <div class="col-lg-6 col-md-12">
+            <div class="card mb-3">
+                <!-- SCALE CARD -->
+                <div class="card shadow-sm rounded-2 mb-3">
+                    <div class="card-body text-center">
+
+                        <!-- Current Unit Info -->
+                        <div class="text-muted small mt-1">
+                            Currently displaying in <span id="current-unit" class="fw-bold">kilograms</span>
+                        </div>
+
+                        <h5 class="card-title text-muted mb-2">Current Weight</h5>
+
+                        <div class="display-2 fw-bold text-dark mb-1" id="current-weight">0.00</div>
+
+                        <div class="h5 text-muted mb-2">
+                            <span class="weight-unit">kg</span>
+                        </div>
+
+                        <div class="text-muted small mb-2" id="conversion-display"></div>
+
+                        <div class="text-muted small mb-3">
+                            Place item on scale to see weight instantly
+                        </div>
+
+                        <!-- Status -->
+                        <div class="card mb-3 shadow-none border rounded-2 p-2">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <div>
+                                    <div class="d-flex align-items-center mb-1">
+                                        <span class="badge bg-success me-2" id="scale-status-indicator"></span>
+                                        <span id="scale-status-text" class="fw-bold">Connected to Scale</span>
+                                    </div>
+                                    <div class="text-muted small">
+                                        Last Update: <span id="last-update">Just now</span>
+                                    </div>
+                                </div>
+                                <div id="current-time" class="fw-bold text-dark font-monospace">
+                                    00:00
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Buttons -->
+                        <div class="d-flex justify-content-center gap-2 mb-2 flex-wrap">
+                            <button class="btn btn-danger btn-sm" onclick="reconnectScale()">Reconnect Scale</button>
+                            <button class="btn btn-success btn-lg" id="save-weight-btn" onclick="saveWeightWithProduct()" disabled>Save Data</button>
+                            <button class="btn btn-outline-secondary btn-sm" onclick="toggleUnit()">Toggle Unit</button>
+                        </div>
+
+                        
+                        <!-- Product Dropdown -->
+                        <div class="dropdown mb-3">
+                            <button class="btn btn-info dropdown-toggle w-100"
+                                    type="button"
+                                    id="productDropdownButton"
+                                    data-bs-toggle="dropdown"
+                                    aria-expanded="false">
+                                Select Product
+                            </button>
+
+                            <ul class="dropdown-menu w-100"
+                                id="product-dropdown-menu"
+                                aria-labelledby="productDropdownButton"
+                                style="max-height: 300px; overflow-y: auto;">
+
+                                {% for product in products %}
+                                <li class="dropdown-product-item"
+                                    data-category="{{ product.category.id|default:'' }}">
+                                    <a href="#"
+                                    class="dropdown-item"
+                                    data-product-id="{{ product.id }}"
+                                    data-product-name="{{ product.name }}">
+                                        {{ product.name }}
+                                        {% if product.category %}
+                                            <span class="badge bg-light text-dark ms-2">
+                                                {{ product.category.category_name }}
+                                            </span>
+                                        {% else %}
+                                            <span class="badge bg-secondary text-white ms-2">
+                                                Uncategorized
+                                            </span>
+                                        {% endif %}
+                                    </a>
+                                </li>
+                                {% empty %}
+                                <li>
+                                    <a class="dropdown-item disabled" href="#">
+                                        No products available
+                                    </a>
+                                </li>
+                                {% endfor %}
+                            </ul>
+                        </div>
+                        <div class="mt-3 p-3 bg-light rounded" id="selected-product-section" style="display: none;">
+                            <span class="text-muted small">Selected Product:</span>
+                            <span id="selected-product-name" class="fw-bold ms-2"></span>
+                        </div>
+                        <div class="text-muted small mt-2">
+                            Currently saving for:
+                            <span id="saving-for-worker" class="fw-bold">
+                                No worker scanned yet
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+            {% comment %} Most scaled Fish Card {% endcomment %}
+                <div class="card ">
+                    <div class="card-header d-flex align-items-center">
+                        <h5 class="card-title mb-0"><i class="fa-solid fa-fish"></i>
+                            Most Scaled Fish
+                        </h5>
+                        <div class="d-flex gap-2 ms-auto">
+                            <select id="most-scaled-period" class="form-select form-select-sm" style="width: 130px;"> 
+                                <option value="7">Last 7 days</option>
+                                <option value="30" selected>Last 30 days</option>
+                                <option value="90">Last 90 days</option>
+                                <option value="365">Last year</option>
+                            </select>
+                            <button class="btn btn-sm btn-outline-primary" onclick="loadMostScaledProducts()" title="Refresh"><i class="fa-solid fa-rotate-right"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <div id="most-scaled-loading" class="text-center py-4">
+                            <div class="spinner-border spinner-border-sm text-primary me-2" role="status"></div>
+                            <span class="text-muted"> Loading Statistics...</span>
+                        </div>
+
+                        <div id="most-scaled-content" style="display: none;">
+                            <div class="row mb-3 g-2">
+                                <div class="col-6">
+                                    <div class="bg-light p-2 rounded text-center">
+                                        <small class="text-muted d-block">Total Measurments</small>
+                                        <span class="fw-bold fs-5" id="total-measurements">0</span>
+                                    </div>
+                                </div>
+                                <div class="col-6">
+                                    <div class="bg-light p-2 rouded text-center">
+                                        <small class="text-muted d-block"> Unique Products </small>
+                                        <span class="fw-bold fs-5" id="unique-products">0</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="text-muted small mb-2 text-end" id="period-label">Last 30 Days </div>
+                            <div class="list-group list-group-flush" id="top-products-list">
+                                {% comment %} JS part {% endcomment %}
+                            </div>
+                            <div id="no-products-message" class="text-center text-muted py-4" style="display: none;">
+                                <i class="fa-solid fa-chart-line"></i>
+                                <p> No scaling data available for this period </p>  
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="modal fade" id="saveSuccessModal" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content">
+
+                <div class="modal-header bg-success text-white">
+                    <h5 class="modal-title">
+                    <i class="fa-solid fa-circle-check me-2"></i>
+                    Saved Successfully
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+
+                <div class="modal-body">
+                    <p><strong>Product:</strong> <span id="modalProduct"></span></p>
+                    <p><strong>Weight:</strong> <span id="modalWeight"></span> kg</p>
+                    <p><strong>Worker:</strong> <span id="modalWorker"></span></p>
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-success" data-bs-dismiss="modal">
+                    OK
+                    </button>
+                </div>
+
+                </div>
+            </div>
+        </div>
+
+        <!-- RIGHT: Weight Table -->
+        <div class="col-lg-6 col-md-12">
+            <div class="card">
+                <div class="card-header d-flex align-items-center">
+                    <h5 class="card-title mb-0">Weight Table</h5>
+
+                    <div class="d-flex gap-2 ms-auto">
+                        <!-- Export Excel Button -->
+                        <a href="{% url 'export_measurements_excel' %}" class="btn btn-sm btn-success">
+                            <i class="fa-solid fa-file-excel"></i> Export Excel
+                        </a>
+                        
+                        <!-- Import Button -->
+                        <button type="button" class="btn btn-sm btn-warning" data-bs-toggle="modal" data-bs-target="#importMeasurementsModal">
+                            <i class="fa-solid fa-upload"></i> Import Excel
+                        </button>
+                    </div>
+
+                </div>
+
+                <div class="row mb-3 px-3 pt-2">
+                    <div class="col-md-6">
+                        <div class="card bg-light">
+                            <div class="card-body py-2">
+                                <small class="text-muted">Current Worker</small>
+                                <div id="current-worker-display">
+                                    <span id="current-worker-name-display" class="fw-bold">None</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="card bg-light">
+                            <div class="card-body py-2">
+                                <small class="text-muted">Selected Product</small>
+                                <div id="current-product-display">
+                                    <span id="current-product-name-display" class="fw-bold">None</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            
+                <!-- Search Bar -->
+                <div class="px-3 pt-2 pb-1">
+                    <div class="input-group input-group-sm">
+                        <span class="input-group-text bg-light px-2">
+                            <i class="fa-solid fa-magnifying-glass"></i>
+                        </span>
+                        <input type="text" 
+                            id="table-search" 
+                            class="form-control form-control-sm" 
+                            placeholder="Search product, worker, weight, or ID..."
+                            autocomplete="off"
+                            style="font-size: 0.85rem;">
+                    </div>
+                    <div class="small text-muted mt-1 d-flex justify-content-between" style="font-size: 0.75rem;">
+                        <span id="search-results-count"></span>
+                        <span id="pagination-info"></span>
+                    </div>
+                </div>
+        
+
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0" id="measurements-table">
+                        <thead>
+                            <tr>
+                                <th class="text-start">ID</th>
+                                <th>Product</th>
+                                <th class="text-end">Weight</th>
+                                <th>Worker</th>
+                                <th class="text-end">Time</th>
+                                <th class ="text-end">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td colspan="6" class="text-center text-muted">
+                                    Loading measurements...
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                
+                <!-- Pagination Controls -->
+                <div class="pagination-container">
+                    <div>
+                        <select id="page-size-select" class="form-select form-select-sm" style="width: auto;">
+                            <option value="10">10 per page</option>
+                            <option value="20" selected>20 per page</option>
+                            <option value="50">50 per page</option>
+                            <option value="100">100 per page</option>
+                        </select>
+                    </div>
+                    <div class="pagination-controls">
+                        <button class="btn btn-sm btn-outline-secondary page-btn" id="first-page" title="First Page">
+                            <i class="fa-solid fa-angles-left"></i>
+                        </button>
+                        <button class="btn btn-sm btn-outline-secondary page-btn" id="prev-page" title="Previous Page">
+                            <i class="fa-solid fa-chevron-left"></i>
+                        </button>
+                        <span class="btn btn-sm btn-outline-secondary disabled" id="page-indicator">Page 1</span>
+                        <button class="btn btn-sm btn-outline-secondary page-btn" id="next-page" title="Next Page">
+                            <i class="fa-solid fa-chevron-right"></i>
+                        </button>
+                        <button class="btn btn-sm btn-outline-secondary page-btn" id="last-page" title="Last Page">
+                            <i class="fa-solid fa-angles-right"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div> 
+
+
+    
+        <!-- Global Notification Modal -->
+    <div class="modal fade" id="globalModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+
+        <div class="modal-header" id="globalModalHeader">
+            <h5 class="modal-title" id="globalModalTitle"></h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+
+        <div class="modal-body" id="globalModalBody"></div>
+
+        <div class="modal-footer">
+            <button type="button" class="btn btn-primary" data-bs-dismiss="modal">
+            OK
+            </button>
+        </div>
+
+        </div>
+    </div>
+    </div>     
+</div> 
+
+    <!-- Import Measurements Modal -->
+    <div class="modal fade" id="importMeasurementsModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">
+                        <i class="fa-solid fa-file-excel text-warning"></i> 
+                        Import Measurements from Excel
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <form method="post" action="{% url 'import_measurements_excel' %}" enctype="multipart/form-data">
+                    {% csrf_token %}
+                    <div class="modal-body">
+                        <div class="mb-3">
+                            <label class="form-label fw-bold">Select Excel File</label>
+                            <input type="file" name="measurement_file" class="form-control" 
+                                accept=".xlsx,.xls" required>
+                            <small class="text-muted">
+                                Upload .xlsx or .xls file only
+                            </small>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label class="form-label fw-bold">Import Options</label>
+                            <div class="form-check">
+                                <input class="form-check-input" type="radio" name="import_option" 
+                                    id="addNew" value="add" checked>
+                                <label class="form-check-label" for="addNew">
+                                    Add new measurements only
+                                </label>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input" type="radio" name="import_option" 
+                                    id="replaceAll" value="replace">
+                                <label class="form-check-label" for="replaceAll">
+                                    Replace all measurements (clear existing)
+                                </label>
+                            </div>
+                        </div>
+                        
+                        <div class="alert alert-info small">
+                            <i class="fa-solid fa-download"></i> 
+                            <a href="{% url 'download_measurement_template' %}" class="alert-link">
+                                Download template
+                            </a> to see the required format
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-warning">
+                            <i class="fa-solid fa-upload"></i> Import
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    {% comment %} Add Edit Modal  {% endcomment %}
+    <!-- Edit Measurement Modal -->
+    <div class="modal fade" id="editMeasurementModal" tabindex="-1" aria-labelledby="editMeasurementModalLabel" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="editMeasurementModalLabel">Edit Measurement</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <form id="edit-measurement-form">
+                    {% csrf_token %}
+                    <div class="modal-body">
+                        <input type="hidden" id="edit-id" name="id">
+                        
+                        <div class="mb-3">
+                            <label for="edit-product" class="form-label">Product Name</label>
+                            <input type="text" class="form-control" id="edit-product" name="product" required>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label for="edit-weight" class="form-label">Weight (kg)</label>
+                            <input type="number" step="0.001" class="form-control" id="edit-weight" name="weight" required>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label for="edit-worker" class="form-label">Worker Name</label>
+                            <input type="text" class="form-control" id="edit-worker" name="worker" required>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-primary">Save Changes</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Delete Confirmation Modal -->
+    <div class="modal fade" id="deleteConfirmModal" tabindex="-1" aria-labelledby="deleteConfirmModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-sm">
+            <div class="modal-content">
+                <div class="modal-header bg-danger text-white">
+                    <h5 class="modal-title" id="deleteConfirmModalLabel">Confirm Delete</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <p>Are you sure you want to delete this measurement?</p>
+                    <p class="text-muted small">This action cannot be undone.</p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-danger" id="confirm-delete-btn">Delete</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+
+
+    <!-- CSRF Token -->
+    {% csrf_token %}
+    
+    <!-- JavaScript -->
+    <script>
+        // ========== GLOBAL VARIABLES ==========
+        const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+        let currentWeightKg = 0;
+        let displayInKg = true;
+        let autoRefreshInterval;
+        let currentWorker = null;
+        
+        // USB Scanner variables
+        let currentScannerInput = '';
+        let scannerTimeout = null;
+        let isProcessing = false;
+        
+        // ========== PAGINATION & SEARCH VARIABLES ==========
+        let currentPage = 1;
+        let totalPages = 1;
+        let totalItems = 0;
+        let pageSize = 20;
+        
+        // ========== PRODUCT SELECTION VARIABLES ==========
+        let selectedProductId = null;
+        let selectedProductName = '';
+        
+        function showGlobalModal(type, title, messageHtml) {
+            const header = document.getElementById('globalModalHeader');
+            const titleEl = document.getElementById('globalModalTitle');
+            const bodyEl = document.getElementById('globalModalBody');
+
+            // Reset classes
+            header.className = 'modal-header';
+
+            if (type === 'success') {
+                header.classList.add('bg-success', 'text-white');
+            } else if (type === 'error') {
+                header.classList.add('bg-danger', 'text-white');
+            } else if (type === 'warning') {
+                header.classList.add('bg-warning');
+            }
+
+            titleEl.innerHTML = title;
+            bodyEl.innerHTML = messageHtml;
+
+            const modal = new bootstrap.Modal(document.getElementById('globalModal'));
+            modal.show();
+        }
+        // ========== REAL-TIME WEIGHT UPDATES ==========
+        function startRealTimeUpdates() {
+            autoRefreshInterval = setInterval(updateWeightDisplay, 100);
+            setInterval(updateScaleStatus, 2000);
+            setInterval(updateClock, 1000);
+            console.log("✅ Started real-time updates");
+        }
+        
+        async function updateWeightDisplay() {
+            try {
+                const response = await fetch('/realtime-weight/'); 
+                const data = await response.json();
+                
+                if (data.success) {
+                    const newWeightKg = data.weight;
+                    
+                    if (Math.abs(newWeightKg - currentWeightKg) > 0.0001) {
+                        currentWeightKg = newWeightKg;
+                        updateDisplayedWeight();
+                        
+                        // Enable/disable save button
+                        const saveBtn = document.getElementById('save-weight-btn');
+                        if (saveBtn) saveBtn.disabled = newWeightKg === 0 || !currentWorker || !selectedProductId;
+                        
+                        document.getElementById('last-update').textContent = new Date().toLocaleTimeString();
+                    }
+                }
+            } catch (error) {
+                console.log("⚠️ Weight update error:", error);
+            }
+        }
+        
+        function updateDisplayedWeight() {
+            const weightElement = document.getElementById('current-weight');
+            const unitElement = document.getElementById('current-unit');
+            const conversionElement = document.getElementById('conversion-display');
+            
+            if (displayInKg) {
+                weightElement.textContent = formatWeight(currentWeightKg);
+                document.querySelector('.weight-unit').textContent = 'kg';
+                unitElement.textContent = 'kilograms';
+                
+                if (currentWeightKg > 0) {
+                    const grams = currentWeightKg * 1000;
+                    conversionElement.innerHTML = `= ${grams.toFixed(0)} grams`;
+                    conversionElement.style.display = 'block';
+                } else {
+                    conversionElement.style.display = 'none';
+                }
+                
+                weightElement.style.color = currentWeightKg === 0 ? '#6c757d' : '#28a745';
+            } else {
+                const grams = currentWeightKg * 1000;
+                weightElement.textContent = grams.toFixed(1);
+                document.querySelector('.weight-unit').textContent = 'g';
+                unitElement.textContent = 'grams';
+                
+                if (currentWeightKg > 0) {
+                    conversionElement.innerHTML = `= ${parseFloat(currentWeightKg).toFixed(2)} kg`;
+                    conversionElement.style.display = 'block';
+                } else {
+                    conversionElement.style.display = 'none';
+                }
+                
+                weightElement.style.color = grams === 0 ? '#6c757d' : '#007bff';
+            }
+        }
+        
+        function toggleUnit() {
+            displayInKg = !displayInKg;
+            updateDisplayedWeight();
+        }
+        
+        async function updateScaleStatus() {
+            try {
+                const response = await fetch('/scale-status/');
+                const data = await response.json();
+                
+                const indicator = document.getElementById('scale-status-indicator');
+                const statusText = document.getElementById('scale-status-text');
+                
+                if (data.connected) {
+                    indicator.className = 'badge bg-success me-2';
+                    statusText.textContent = 'Connected to Scale';
+                    statusText.style.color = '#28a745';
+                } else {
+                    indicator.className = 'badge bg-danger me-2';
+                    statusText.textContent = 'Disconnected from Scale';
+                    statusText.style.color = '#dc3545';
+                }
+            } catch (error) {
+                console.log("Status update error:", error);
+            }
+        }
+        
+        function updateClock() {
+            const now = new Date();
+            document.getElementById('current-time').textContent = 
+                now.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+        }
+        
+        // ========== MEASUREMENTS TABLE WITH FILTERS & PAGINATION ==========
+        async function loadMeasurements(page = 1, searchTerm = '', pageSize = 20) {
+            try {
+                // Show loading state
+                const tbody = document.querySelector('#measurements-table tbody');
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="5" class="text-center text-muted py-4">
+                            <div class="spinner-border spinner-border-sm me-2" role="status"></div>
+                            Loading measurements...
+                        </td>
+                    </tr>
+                `;
+                
+                // Build URL with query parameters
+                let url = `/measurements/?page=${page}&page_size=${pageSize}`;
+                
+                const response = await fetch(url);
+                const data = await response.json();
+                
+                if (data.success) {
+                    // Update pagination variables
+                    currentPage = data.current_page || page;
+                    totalPages = data.total_pages || 1;
+                    totalItems = data.count || 0;
+                    
+                    // Display measurements
+                    displayMeasurements(data.measurements || []);
+                    
+                    // Update UI with pagination info
+                    updatePaginationUI();
+                    updateResultsCount();
+                } else {
+                    throw new Error('Failed to load measurements');
+                }
+            } catch (error) {
+                console.error('Error loading measurements:', error);
+                document.querySelector('#measurements-table tbody').innerHTML = `
+                    <tr>
+                        <td colspan="5" class="text-center text-danger py-4">
+                            <i class="icon-base ti ti-alert-circle me-1"></i>
+                            Error loading measurements. Please try again.
+                        </td>
+                    </tr>
+                `;
+            }
+        }
+
+        function updateResultsCount() {
+            const resultsCountEl = document.getElementById('search-results-count');
+            const paginationInfoEl = document.getElementById('pagination-info');
+            
+            if (resultsCountEl) {
+                resultsCountEl.innerHTML = `Showing ${totalItems} total entries`;
+            }
+            
+            if (paginationInfoEl) {
+                paginationInfoEl.innerHTML = `Page ${currentPage} of ${totalPages}`;
+            }
+        }
+        
+        function displayMeasurements(measurements) {
+        const tbody = document.querySelector('#measurements-table tbody');
+        
+        if (!measurements || measurements.length === 0) {
+            tbody.innerHTML = `
+                <tr>
+                    <td colspan="6" class="text-center text-muted py-4">
+                        <i class="icon-base ti ti-search me-1"></i>
+                        No measurements found
+                    </td>
+                </tr>
+            `;
+            return;
+        }
+        
+        let rowsHtml = '';
+        
+        measurements.forEach(m => {
+            const weightKg = parseFloat(m.weight);
+            const workerName = m.worker_name || '-';
+            const timestamp = m.timestamp || m.created_at || '';
+            const timeDisplay = timestamp ? new Date(timestamp).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) : '';
+            
+            rowsHtml += `
+                <tr>
+                    <td class="font-monospace">${m.id}</td>
+                    <td class="text-start">${m.item_name || '<em class="text-muted">No product</em>'}</td>
+                    <td class="text-end fw-semibold font-monospace">${formatWeight(weightKg)} kg</td>
+                    <td class="text-start">
+                        <div class="d-flex align-items-center">
+                            <span class="fw-semibold">${workerName}</span>
+                        </div>
+                    </td>
+                    <td class="text-end font-monospace">${timeDisplay}</td>
+                    <td class="text-center">
+                        <button class="btn btn-sm btn-primary" onclick="editMeasurement(${m.id})" title="Edit">
+                            <i class="fa-solid fa-edit"></i>
+                        </button>
+                        <button class="btn btn-sm btn-danger" onclick="showDeleteConfirm(${m.id})" title="Delete">
+                            <i class="fa-solid fa-trash"></i>
+                        </button>
+                    </td>
+                </tr>
+            `; 
+        }); 
+        
+        tbody.innerHTML = rowsHtml;
+    }
+        
+        function updatePaginationUI() {
+            // Update page indicator
+            const pageIndicator = document.getElementById('page-indicator');
+            if (pageIndicator) {
+                pageIndicator.textContent = `Page ${currentPage} of ${totalPages}`;
+            }
+            
+            // Enable/disable pagination buttons
+            const firstBtn = document.getElementById('first-page');
+            const prevBtn = document.getElementById('prev-page');
+            const nextBtn = document.getElementById('next-page');
+            const lastBtn = document.getElementById('last-page');
+            
+            if (firstBtn) firstBtn.disabled = currentPage <= 1;
+            if (prevBtn) prevBtn.disabled = currentPage <= 1;
+            if (nextBtn) nextBtn.disabled = currentPage >= totalPages;
+            if (lastBtn) lastBtn.disabled = currentPage >= totalPages;
+        }
+        
+        // ========== SIMPLE SEARCH FUNCTIONALITY - FRONTEND ONLY ==========
+        function initializeSearch() {
+            const searchInput = document.getElementById('table-search');
+            if (!searchInput) {
+                console.error("Search input not found!");
+                return;
+            }
+            
+            console.log("Initializing search...");
+            
+            let searchTimeout = null;
+            
+            searchInput.addEventListener('input', function(e) {
+                if (searchTimeout) {
+                    clearTimeout(searchTimeout);
+                }
+                
+                searchTimeout = setTimeout(() => {
+                    performFrontendSearch(e.target.value);
+                }, 300);
+            });
+            
+            searchInput.addEventListener('keydown', function(e) {
+                if (e.key === 'Escape') {
+                    this.value = '';
+                    performFrontendSearch('');
+                }
+            });
+        }
+
+        function performFrontendSearch(query) {
+            console.log("Searching for:", query);
+            
+            const table = document.getElementById('measurements-table');
+            const tbody = table.querySelector('tbody');
+            const rows = tbody.querySelectorAll('tr');
+            
+            // Don't search if we only have the loading/empty row
+            if (rows.length === 1 && rows[0].querySelector('td[colspan="5"]')) {
+                return;
+            }
+            
+            query = query.toLowerCase().trim();
+            let visibleCount = 0;
+            
+            rows.forEach(row => {
+                // Skip empty state rows
+                if (row.querySelector('td[colspan="5"]')) return;
+                
+                const product = row.cells[1]?.textContent.toLowerCase() || '';
+                const worker = row.cells[3]?.textContent.toLowerCase() || '';
+                const weight = row.cells[2]?.textContent.toLowerCase() || '';
+                const id = row.cells[0]?.textContent.toLowerCase() || '';
+                
+                if (query === '') {
+                    row.style.display = '';
+                    visibleCount++;
+                } else {
+                    if (product.includes(query) || worker.includes(query) || weight.includes(query) || id.includes(query)) {
+                        row.style.display = '';
+                        visibleCount++;
+                    } else {
+                        row.style.display = 'none';
+                    }
+                }
+            });
+            
+            // Update search results count
+            const resultsCount = document.getElementById('search-results-count');
+            if (resultsCount) {
+                if (query === '') {
+                    resultsCount.innerHTML = `Showing all entries`;
+                } else {
+                    resultsCount.innerHTML = `Found ${visibleCount} matches for "${query}"`;
+                }
+            }
+            
+            console.log(`Search completed: ${visibleCount} visible rows`);
+        }
+
+        function clearSearch() {
+            const searchInput = document.getElementById('table-search');
+            if (searchInput) {
+                searchInput.value = '';
+                performFrontendSearch('');
+            }
+        }
+        
+        // ========== PAGINATION HANDLERS ==========
+        function initializePagination() {
+            // Page size selector
+            const pageSizeSelect = document.getElementById('page-size-select');
+            if (pageSizeSelect) {
+                pageSizeSelect.addEventListener('change', function(e) {
+                    pageSize = parseInt(e.target.value);
+                    loadMeasurements(1, '', pageSize);
+                });
+            }
+            
+            // Pagination buttons
+            const firstBtn = document.getElementById('first-page');
+            const prevBtn = document.getElementById('prev-page');
+            const nextBtn = document.getElementById('next-page');
+            const lastBtn = document.getElementById('last-page');
+            
+            if (firstBtn) {
+                firstBtn.addEventListener('click', () => loadMeasurements(1, '', pageSize));
+            }
+            if (prevBtn) {
+                prevBtn.addEventListener('click', () => loadMeasurements(currentPage - 1, '', pageSize));
+            }
+            if (nextBtn) {
+                nextBtn.addEventListener('click', () => loadMeasurements(currentPage + 1, '', pageSize));
+            }
+            if (lastBtn) {
+                lastBtn.addEventListener('click', () => loadMeasurements(totalPages, '', pageSize));
+            }
+        }
+        
+        // Edit measurement function
+        function editMeasurement(id) {
+            // You can either open a modal or use inline editing
+            // I'll show you the modal approach
+            
+            // Fetch the measurement data
+            fetch(`/api/measurement/${id}/`)
+                .then(response => response.json())
+                .then(data => {
+                    // Populate and show edit modal
+                    document.getElementById('edit-id').value = data.id;
+                    document.getElementById('edit-product').value = data.product;
+                    document.getElementById('edit-weight').value = data.weight;
+                    document.getElementById('edit-worker').value = data.worker;
+                    
+                    // Show the edit modal
+                    const editModal = new bootstrap.Modal(document.getElementById('editMeasurementModal'));
+                    editModal.show();
+                })
+                .catch(error => console.error('Error:', error));
+        }
+
+        // Delete measurement function
+        function deleteMeasurement(id) {
+            if (confirm('Are you sure you want to delete this measurement?')) {
+                fetch(`/api/measurement/${id}/delete/`, {
+                    method: 'POST',
+                    headers: {
+                        'X-CSRFToken': getCookie('csrftoken'),
+                        'Content-Type': 'application/json',
+                    },
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        // Reload the current page data
+                        loadMeasurements(currentPage, pageSize, currentSearchTerm);
+                        showNotification('Measurement deleted successfully', 'success');
+                    } else {
+                        showNotification('Error deleting measurement', 'danger');
+                    }
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    showNotification('Error deleting measurement', 'danger');
+                });
+            }
+        }
+
+        // Helper function to get CSRF token
+        function getCookie(name) {
+            let cookieValue = null;
+            if (document.cookie && document.cookie !== '') {
+                const cookies = document.cookie.split(';');
+                for (let i = 0; i < cookies.length; i++) {
+                    const cookie = cookies[i].trim();
+                    if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                        cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                        break;
+                    }
+                }
+            }
+            return cookieValue;
+        }
+
+        // Show notification function
+        function showNotification(message, type) {
+            // Create or use existing toast/alert
+            const alertDiv = document.createElement('div');
+            alertDiv.className = `alert alert-${type} alert-dismissible fade show position-fixed top-0 end-0 m-3`;
+            alertDiv.style.zIndex = '9999';
+            alertDiv.innerHTML = `
+                ${message}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            `;
+            document.body.appendChild(alertDiv);
+            
+            // Auto remove after 3 seconds
+            setTimeout(() => {
+                alertDiv.remove();
+            }, 3000);
+        }
+
+
+        // ========== SCANNER INITIALIZATION ==========
+        function initializeScanner() {
+            const scannerInput = document.getElementById('scanner-input');
+            
+            // Always keep focus on scanner input
+            scannerInput.focus();
+            
+            // Handle scanner input
+            scannerInput.addEventListener('keydown', function(e) {
+                // Prevent Enter from submitting any forms
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    if (currentScannerInput.trim()) {
+                        processScannedCode(currentScannerInput);
+                        currentScannerInput = '';
+                        this.value = '';
+                    }
+                    return;
+                }
+                
+                // Clear previous timeout
+                if (scannerTimeout) {
+                    clearTimeout(scannerTimeout);
+                }
+                
+                // Accumulate scanner input
+                if (e.key.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey) {
+                    currentScannerInput += e.key;
+                    
+                    // Process after short delay (scanner sends keys quickly)
+                    scannerTimeout = setTimeout(() => {
+                        if (currentScannerInput.trim()) {
+                            processScannedCode(currentScannerInput);
+                            currentScannerInput = '';
+                            this.value = '';
+                        }
+                    }, 50);
+                }
+            });
+
+            updateScannerStatus('✅ Scanner ready - Scan QR code anytime', 'green');
+            console.log('Scanner initialized');
+        }
+        
+        // ========== PRODUCT SELECTION FUNCTIONS ==========
+        function selectProductFromDropdown(productId, productName) {
+            selectedProductId = productId;
+            selectedProductName = productName;
+            
+            // Update dropdown button text
+            const dropdownBtn = document.getElementById('productDropdownButton');
+            if (dropdownBtn) {
+                dropdownBtn.textContent = productName;
+            }
+            
+            // Update the product display card
+            const productDisplay = document.getElementById('current-product-name-display');
+            if (productDisplay) {
+                productDisplay.textContent = productName;
+            }
+            
+            // Add active class to selected item
+            document.querySelectorAll('#product-dropdown-menu .dropdown-item').forEach(item => {
+                item.classList.remove('active', 'selected');
+                if (item.dataset.productId == productId) {
+                    item.classList.add('active', 'selected');
+                }
+            });
+            
+            // Enable/disable save button
+            const saveBtn = document.getElementById('save-weight-btn');
+            if (saveBtn) {
+                saveBtn.disabled = currentWeightKg === 0 || !currentWorker || !selectedProductId;
+            }
+            
+            console.log(`Product selected: ${productName} (ID: ${productId})`);
+            console.log("Dropdown and display updated");
+            
+            setTimeout(() => {
+                const scannerInput = document.getElementById('scanner-input');
+                if (scannerInput) scannerInput.focus();
+            }, 50);
+        }
+        
+        function clearSelectedProduct() {
+            // Remove selected class from all products
+            document.querySelectorAll('.product-card').forEach(card => {
+                card.classList.remove('selected');
+            });
+            
+           
+            
+            // Clear product variables
+            selectedProductId = null;
+            selectedProductName = '';
+            
+            // Disable save button
+            const saveBtn = document.getElementById('save-weight-btn');
+            if (saveBtn) {
+                saveBtn.disabled = true;
+            }
+        }
+
+
+    function initializeCategoryFilter() {
+        console.log("Initializing category dropdown filter...");
+
+        const dropdown = document.getElementById('category-filter');
+        const productItems = document.querySelectorAll('#product-dropdown-menu .dropdown-product-item');
+
+        if (!dropdown) return;
+
+        dropdown.addEventListener('change', function() {
+            const categoryId = this.value;
+
+            productItems.forEach(item => {
+                if (categoryId === 'all') {
+                    item.style.display = 'block';
+                } else {
+                    item.style.display = 
+                        item.dataset.category === categoryId ? 'block' : 'none';
+                }
+            });
+
+            clearSelectedProduct();
+        });
+
+        console.log("Category dropdown filter initialized");
+    }
+        
+    
+        // ========== SAVE WEIGHT WITH PRODUCT ==========
+        async function saveWeightWithProduct() {
+        console.log("========== SAVE FUNCTION CALLED ==========");
+        console.log("Current weight:", currentWeightKg);
+        console.log("Current worker object:", currentWorker);
+        console.log("Selected product:", selectedProductId, selectedProductName);
+        
+        // Check 1: Scale has weight
+        if (currentWeightKg === 0 || currentWeightKg === null || currentWeightKg === undefined) {
+            showGlobalModal('warning','⚠️ No Weight Detected', 'Please place an item on the scale first!');
+            return;
+        }
+        
+        // Check 2: Worker is scanned
+        if (!currentWorker || !currentWorker.id) {
+            showGlobalModal('warning','⚠️ No Worker Scanned', 'Please scan a worker QR code first!');
+            return;
+        }
+        
+        // Check 3: Product is selected
+        if (!selectedProductId || !selectedProductName) {
+            showGlobalModal('warning','⚠️ No Product Selected','Please select a product from the list!');
+            return;
+        }
+        
+        const btn = document.getElementById('save-weight-btn');
+        const originalText = btn.innerHTML;
+        
+        // Store original classes instead of background
+        const originalClasses = btn.className;
+        
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Saving...';
+        btn.disabled = true;
+        
+        try {
+            const payload = {
+                weight: currentWeightKg,
+                item_name: selectedProductName,
+                product_id: selectedProductId,
+                worker_id: currentWorker.id,
+                worker_name: currentWorker.name
+            };
+            
+            console.log("Sending payload:", payload);
+            
+            const response = await fetch('/save-weight/', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': csrfToken
+                },
+                body: JSON.stringify(payload)
+            });
+            
+            const data = await response.json();
+            console.log("Response:", data);
+            
+            if (data.success) {
+                btn.innerHTML = '<i class="icon-base ti ti-check me-1"></i> Saved!';
+                // Remove all button classes and add success style
+                btn.className = 'btn btn-success btn-lg';
+                
+                // Store the product name for display before clearing
+                const savedProductName = selectedProductName;
+                const savedWorkerName = currentWorker.name;
+                
+                // Show success message
+                showGlobalModal('success','✅ Saved Successfully!', 
+                    `
+                    <p><strong>Product:</strong> ${savedProductName}</p>
+                    <p><strong>Weight:</strong> ${formatWeight(currentWeightKg)} kg</p>
+                    <p><strong>Worker:</strong> ${savedWorkerName}</p>
+                    <p class="mt-2 text-info"><small>Ready for next product...</small></p>
+                    `
+                );
+                
+                // ===== CLEAR PRODUCT SELECTION =====
+                // Clear the selected product variables
+                selectedProductId = null;
+                selectedProductName = null;
+                
+                // Reset the dropdown button text
+                const dropdownBtn = document.getElementById('productDropdownButton');
+                if (dropdownBtn) {
+                    dropdownBtn.textContent = 'Select Product';
+                }
+                
+                // Remove any selected class from dropdown items
+                document.querySelectorAll('#product-dropdown-menu .dropdown-item').forEach(item => {
+                    item.classList.remove('active', 'selected');
+                });
+                
+                // Clear the product display in the card
+                const productDisplay = document.getElementById('current-product-name-display');
+                if (productDisplay) {
+                    productDisplay.textContent = 'None';
+                }
+                
+                // Disable save button (no product selected)
+                btn.disabled = true;
+                
+                // Clear scanner input
+                const scannerInput = document.getElementById('scanner-input');
+                if (scannerInput) {
+                    scannerInput.value = '';
+                }
+                
+                // Reset any scanner state
+                currentScannerInput = '';
+                isProcessing = false;
+                
+                // Clear any timeout
+                if (scannerTimeout) {
+                    clearTimeout(scannerTimeout);
+                    scannerTimeout = null;
+                }
+                
+                console.log("After save - product cleared, dropdown reset");
+                console.log("Worker still present:", currentWorker.name);
+                
+                // Refresh measurements table
+                loadMeasurements(currentPage, '', pageSize);
+                
+                // Reset button appearance after delay
+                setTimeout(() => {
+                    btn.innerHTML = originalText;
+                    // Restore original classes instead of background
+                    btn.className = originalClasses;
+                    // Button stays disabled because product is cleared
+                    console.log("Button reset complete, disabled:", btn.disabled);
+                }, 2000);
+                
+            } else {
+                showGlobalModal(
+                    'error',
+                    '❌ Save Failed',
+                    data.error || 'Unknown error'
+                );
+                btn.innerHTML = originalText;
+                btn.className = originalClasses;
+                btn.disabled = false;
+            }
+            
+        } catch (error) {
+            console.error('Save error:', error);
+            showGlobalModal('error','❌ Network Error', error.message);
+            btn.innerHTML = originalText;
+            btn.className = originalClasses;
+            btn.disabled = false;
+        }
+        
+        // Return focus to scanner
+        setTimeout(() => {
+            document.getElementById('scanner-input').focus();
+        }, 100);
+    }
+        
+        // ========== RECONNECT SCALE ==========
+        async function reconnectScale() {
+            const btn = document.querySelector('button[onclick="reconnectScale()"]');
+            const originalText = btn.innerHTML;
+            
+            btn.innerHTML = '<span>⏳</span> Reconnecting...';
+            btn.disabled = true;
+            
+            try {
+                const response = await fetch('/reconnect-scale/', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': csrfToken
+                    }
+                });
+                
+                const data = await response.json();
+                
+                if (data.success) {
+                    showGlobalModal('success', 'Scale Reconnected', data.message);
+                } else {
+                    showGlobalModal('error', 'Reconnect Failed', data.error || data.message);
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                showGlobalModal('error', 'Network Error', 'Network error during reconnection');s
+            } finally {
+                btn.innerHTML = originalText;
+                btn.disabled = false;
+            }
+        }
+        
+        // ========== SCANNER HELPER FUNCTIONS ==========
+        function formatWeight(weight) {
+            const num = parseFloat(weight);
+            if (isNaN(num)) return '0';
+            const str = num.toString();
+            if (str.includes('.')) {
+                return str.replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '');
+            }
+            return str;
+        }
+
+        function processScannedCode(qrCode) {
+            if (isProcessing) {
+                console.log("Already processing, ignoring scan");
+                return;
+            }
+            
+            if (!qrCode.trim()) return;
+            
+            console.log('QR Scanned:', qrCode);
+            isProcessing = true;
+            
+            updateScannerStatus('🔄 Processing QR code...', 'yellow');
+            
+            const workerId = extractWorkerId(qrCode);
+            
+            if (workerId) {
+                fetchWorkerData(workerId);
+            } else {
+                fetchWorkerDataByQR(qrCode);
+            }
+            
+            // Clear the scanner input immediately
+            const scannerInput = document.getElementById('scanner-input');
+            if (scannerInput) {
+                scannerInput.value = '';
+            }
+        }
+
+        
+        function extractWorkerId(qrString) {
+            const patterns = [
+                /worker_id=(\d+)/i,
+                /[?&]id=(\d+)/i,
+                /id:(\d+)/i,
+                /worker:(\d+)/i,
+                /(\d+)$/
+            ];
+            
+            for (const pattern of patterns) {
+                const match = qrString.match(pattern);
+                if (match && match[1]) {
+                    return match[1];
+                }
+            }
+            
+            return null;
+        }
+        
+        async function fetchWorkerData(workerId) {
+    try {
+        const response = await fetch('/get-worker/', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': csrfToken
+            },
+            body: JSON.stringify({ worker_id: workerId })
+        });
+        
+        const data = await response.json();
+        
+        if (data.success) {
+            // Store the previous worker name for logging
+            const previousWorker = currentWorker ? currentWorker.name : 'None';
+            
+            // Update to new worker
+            currentWorker = data.worker;
+            console.log(`Worker changed: ${previousWorker} → ${currentWorker.name}`);
+            console.log("Product still selected:", selectedProductName);
+            
+            displayWorkerCard(data.worker);
+            updateCurrentWorkerDisplay(data.worker);
+            updateScannerStatus(`✅ ${data.worker.name} verified`, 'green');
+            playSuccessBeep();
+            
+            // Enable save button if weight > 0 and product selected
+            const saveBtn = document.getElementById('save-weight-btn');
+            if (saveBtn) {
+                saveBtn.disabled = currentWeightKg === 0 || !selectedProductId;
+            }
+            
+            // Show notification that worker changed but product remains
+            showGlobalModal('info', '👤 Worker Changed', 
+                `<p><strong>New Worker:</strong> ${currentWorker.name}</p>
+                 <p><strong>Product still selected:</strong> ${selectedProductName || 'None'}</p>
+                 <p class="text-muted"><small>Ready to save for new worker</small></p>`
+            );
+            
+        } else {
+            updateScannerStatus(`❌ ${data.error}`, 'red');
+            playErrorBeep();
+        }
+    } catch (error) {
+        console.error('Error:', error);
+        updateScannerStatus('⚠️ Connection error', 'red');
+        playErrorBeep();
+    } finally {
+        isProcessing = false;
+        setTimeout(() => {
+            document.getElementById('scanner-input').focus();
+        }, 500);
+    }
+}
+
+    async function fetchWorkerDataByQR(qrCode) {
+        try {
+            const response = await fetch('/get-worker/', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': csrfToken
+                },
+                body: JSON.stringify({ qr_code: qrCode })
+            });
+            
+            const data = await response.json();
+            
+            if (data.success) {
+                // Store the previous worker name for logging
+                const previousWorker = currentWorker ? currentWorker.name : 'None';
+                
+                // Update to new worker
+                currentWorker = data.worker;
+                console.log(`Worker changed: ${previousWorker} → ${currentWorker.name}`);
+                console.log("Product still selected:", selectedProductName);
+                
+                displayWorkerCard(data.worker);
+                updateCurrentWorkerDisplay(data.worker);
+                updateScannerStatus(`✅ ${data.worker.name} verified`, 'green');
+                playSuccessBeep();
+                
+                // Enable save button if weight > 0 and product selected
+                const saveBtn = document.getElementById('save-weight-btn');
+                if (saveBtn) {
+                    saveBtn.disabled = currentWeightKg === 0 || !selectedProductId;
+                }
+                
+                // Show notification that worker changed but product remains
+                showGlobalModal('info', '👤 Worker Changed', 
+                    `<p><strong>New Worker:</strong> ${currentWorker.name}</p>
+                    <p><strong>Product still selected:</strong> ${selectedProductName || 'None'}</p>
+                    <p class="text-muted"><small>Ready to save for new worker</small></p>`
+                );
+                
+            } else {
+                updateScannerStatus(`❌ ${data.error}`, 'red');
+                playErrorBeep();
+            }
+        } catch (error) {
+            console.error('Error:', error);
+            updateScannerStatus('⚠️ Connection error', 'red');
+            playErrorBeep();
+        } finally {
+            isProcessing = false;
+            setTimeout(() => {
+                document.getElementById('scanner-input').focus();
+            }, 500);
+        }
+    }
+
+    async function fetchWorkerDataByQR(qrCode) {
+        try {
+            const response = await fetch('/get-worker/', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': csrfToken
+                },
+                body: JSON.stringify({ qr_code: qrCode })
+            });
+            
+            const data = await response.json();
+            
+            if (data.success) {
+                // Make sure we're not overwriting if there's already a worker
+                if (currentWorker) {
+                    console.log("Warning: Overwriting existing worker:", currentWorker);
+                }
+                
+                currentWorker = data.worker;
+                console.log("New worker set:", currentWorker);
+                
+                displayWorkerCard(data.worker);
+                updateCurrentWorkerDisplay(data.worker);
+                updateScannerStatus(`✅ ${data.worker.name} verified`, 'green');
+                playSuccessBeep();
+                
+                // Enable save button if weight > 0 and product selected
+                const saveBtn = document.getElementById('save-weight-btn');
+                if (saveBtn) {
+                    saveBtn.disabled = currentWeightKg === 0 || !selectedProductId;
+                }
+                
+            } else {
+                updateScannerStatus(`❌ ${data.error}`, 'red');
+                playErrorBeep();
+            }
+        } catch (error) {
+            console.error('Error:', error);
+            updateScannerStatus('⚠️ Connection error', 'red');
+            playErrorBeep();
+        } finally {
+            isProcessing = false;
+            setTimeout(() => {
+                document.getElementById('scanner-input').focus();
+            }, 500);
+        }
+    }
+        
+        async function fetchWorkerDataByQR(qrCode) {
+            try {
+                const response = await fetch('/get-worker/', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': csrfToken
+                    },
+                    body: JSON.stringify({ qr_code: qrCode })
+                });
+                
+                const data = await response.json();
+                
+                if (data.success) {
+                    currentWorker = data.worker;
+                    displayWorkerCard(data.worker);
+                    updateCurrentWorkerDisplay(data.worker);
+                    updateScannerStatus(`✅ ${data.worker.name} verified`, 'green');
+                    playSuccessBeep();
+                    
+                    // Enable save button if weight > 0 and product selected
+                    const saveBtn = document.getElementById('save-weight-btn');
+                    if (saveBtn) {
+                        saveBtn.disabled = currentWeightKg === 0 || !selectedProductId;
+                    }
+                    
+                } else {
+                    updateScannerStatus(`❌ ${data.error}`, 'red');
+                    playErrorBeep();
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                updateScannerStatus('⚠️ Connection error', 'red');
+                playErrorBeep();
+            } finally {
+                isProcessing = false;
+                setTimeout(() => {
+                    document.getElementById('scanner-input').focus();
+                }, 500);
+            }
+        }
+        
+        function displayWorkerCard(worker) {
+            const card = document.getElementById('worker-card');
+            const nameEl = document.getElementById('worker-name');
+            const photoEl = document.getElementById('worker-photo');
+            const idEl = document.getElementById('worker-id-value');
+            
+            nameEl.textContent = worker.name;
+            idEl.textContent = worker.id;
+            
+            if (worker.qr_code_url) {
+                photoEl.src = worker.qr_code_url;
+            } else {
+                const colors = ['#3498db', '#2ecc71', '#e74c3c', '#f39c12', '#9b59b6'];
+                const color = colors[worker.id % colors.length];
+                const initials = worker.name ? worker.name.split(' ').map(n => n[0]).join('').toUpperCase() : 'WK';
+                photoEl.src = `https://via.placeholder.com/100/${color.replace('#', '')}/ffffff?text=${initials}`;
+            }
+            
+            card.style.display = 'block';
+            
+            setTimeout(() => {
+                if (card.style.display === 'block') {
+                    card.style.display = 'none';
+                }
+            }, 3000);
+        }
+        
+        function updateCurrentWorkerDisplay(worker) {
+            document.getElementById('current-worker-display-name').textContent = worker.name;
+            document.getElementById('current-worker-display-id').textContent = worker.id;
+            
+            // Update the new display
+            const workerNameDisplay = document.getElementById('current-worker-name-display');
+            if (workerNameDisplay) {
+                workerNameDisplay.textContent = worker.name;
+            }
+            
+            const savingWorkerEl = document.getElementById('saving-for-worker');
+            if (savingWorkerEl) {
+                savingWorkerEl.textContent = `Saving for: ${worker.name}`;
+            }
+            
+            document.getElementById('current-worker-info').style.display = 'block';
+        }
+        
+        function clearCurrentWorker() {
+            console.log("Clearing current worker...");
+            currentWorker = null;
+            
+            const nameEl = document.getElementById('current-worker-display-name');
+            const idEl = document.getElementById('current-worker-display-id');
+            const savingEl = document.getElementById('saving-for-worker');
+            const infoEl = document.getElementById('current-worker-info');
+            const cardEl = document.getElementById('worker-card');
+            
+            if (nameEl) nameEl.textContent = 'None';
+            if (idEl) idEl.textContent = '-';
+            if (savingEl) savingEl.textContent = 'No worker scanned yet';
+            if (infoEl) infoEl.style.display = 'none';
+            if (cardEl) cardEl.style.display = 'none';
+            
+            // Disable save button
+            const saveBtn = document.getElementById('save-weight-btn');
+            if (saveBtn) {
+                saveBtn.disabled = true;
+            }
+            
+            // Clear scanner input
+            const scannerInput = document.getElementById('scanner-input');
+            if (scannerInput) {
+                scannerInput.value = '';
+                scannerInput.focus();
+            }
+            
+            console.log("Worker cleared, currentWorker is now:", currentWorker);
+        }
+        
+        function updateScannerStatus(message, color = 'green') {
+            const statusEl = document.getElementById('scanner-status-text');
+            const indicatorEl = document.getElementById('scanner-status-indicator');
+            
+            statusEl.textContent = message;
+            indicatorEl.className = `badge bg-${color} me-2`;
+        }
+        
+        function playSuccessBeep() {
+            try {
+                const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                const oscillator = audioContext.createOscillator();
+                const gainNode = audioContext.createGain();
+                
+                oscillator.connect(gainNode);
+                gainNode.connect(audioContext.destination);
+                
+                oscillator.frequency.value = 800;
+                oscillator.type = 'sine';
+                gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.3);
+                
+                oscillator.start();
+                oscillator.stop(audioContext.currentTime + 0.3);
+            } catch (e) {}
+        }
+        
+        function playErrorBeep() {
+            try {
+                const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                const oscillator = audioContext.createOscillator();
+                const gainNode = audioContext.createGain();
+                
+                oscillator.connect(gainNode);
+                gainNode.connect(audioContext.destination);
+                
+                oscillator.frequency.value = 400;
+                oscillator.type = 'sawtooth';
+                gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.5);
+                
+                oscillator.start();
+                oscillator.stop(audioContext.currentTime + 0.5);
+            } catch (e) {}
+        }
+        
+        // ========== INITIALIZATION ==========
+        document.addEventListener('DOMContentLoaded', function() {
+            console.log("📱 Page loaded, initializing...");
+            
+            // Initialize all components
+            startRealTimeUpdates();
+            initializeScanner();
+            
+            // Initialize table and search
+            loadMeasurements(1, '', 20);
+            
+            // Wait a bit for DOM to be ready
+            setTimeout(() => {
+                initializeSearch();
+                initializePagination();
+               // reinitializeProductCards();
+                initializeCategoryFilter();
+            }, 200);
+            
+            // Update clock and scale status
+            updateClock();
+            updateScaleStatus();
+            updateDisplayedWeight();
+            
+            // Force scanner focus after page load
+            setTimeout(() => {
+                const scannerInput = document.getElementById('scanner-input');
+                if (scannerInput) scannerInput.focus();
+            }, 500);
+            
+            // Auto-refresh table every 30 seconds
+            setInterval(() => {
+                if (currentPage === 1 && !document.getElementById('table-search')?.value) {
+                    loadMeasurements(1, '', pageSize);
+                }
+            }, 30000);
+
+        document.querySelectorAll('#product-dropdown-menu .dropdown-item')
+            .forEach(item => {
+                item.addEventListener('click', function(e) {
+                    e.preventDefault();
+
+                    const productId = this.dataset.productId;
+                    const productName = this.dataset.productName;
+
+                    selectProductFromDropdown(productId, productName);
+                });
+            });
+        });
+
+    // Variable to store the ID of measurement to delete
+        let measurementToDelete = null;
+
+        // Edit measurement function
+        async function editMeasurement(id) {
+            try {
+                const response = await fetch(`/api/measurement/${id}/`);
+                const data = await response.json();
+                
+                if (data.success) {
+                    // Populate and show edit modal
+                    document.getElementById('edit-id').value = data.measurement.id;
+                    document.getElementById('edit-product').value = data.measurement.item_name;
+                    document.getElementById('edit-weight').value = data.measurement.weight;
+                    document.getElementById('edit-worker').value = data.measurement.worker_name;
+                    
+                    // Show the edit modal
+                    const editModal = new bootstrap.Modal(document.getElementById('editMeasurementModal'));
+                    editModal.show();
+                } else {
+                    showNotification('Error loading measurement data', 'danger');
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                showNotification('Error loading measurement data', 'danger');
+            }
+        }
+
+        // Show delete confirmation modal
+        function showDeleteConfirm(id) {
+            measurementToDelete = id;
+            const deleteModal = new bootstrap.Modal(document.getElementById('deleteConfirmModal'));
+            deleteModal.show();
+        }
+
+        // Delete measurement function
+        async function deleteMeasurement(id) {
+            try {
+                const response = await fetch(`/api/measurement/${id}/delete/`, {
+                    method: 'POST',
+                    headers: {
+                        'X-CSRFToken': csrfToken,
+                        'Content-Type': 'application/json',
+                    },
+                });
+                
+                const data = await response.json();
+                
+                if (data.success) {
+                    // Close the delete modal
+                    bootstrap.Modal.getInstance(document.getElementById('deleteConfirmModal')).hide();
+                    
+                    // Reload the current page data
+                    loadMeasurements(currentPage, '', pageSize);
+                    showNotification('Measurement deleted successfully', 'success');
+                } else {
+                    showNotification(data.error || 'Error deleting measurement', 'danger');
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                showNotification('Error deleting measurement', 'danger');
+            } finally {
+                measurementToDelete = null;
+            }
+        }
+
+        // Handle edit form submission
+        document.addEventListener('DOMContentLoaded', function() {
+            // Your existing DOMContentLoaded code...
+            
+            // Add edit form submission handler
+            const editForm = document.getElementById('edit-measurement-form');
+            if (editForm) {
+                editForm.addEventListener('submit', async function(e) {
+                    e.preventDefault();
+                    
+                    const id = document.getElementById('edit-id').value;
+                    const formData = {
+                        id: id,
+                        item_name: document.getElementById('edit-product').value,
+                        weight: parseFloat(document.getElementById('edit-weight').value),
+                        worker_name: document.getElementById('edit-worker').value
+                    };
+                    
+                    try {
+                        const response = await fetch(`/api/measurement/${id}/update/`, {
+                            method: 'POST',
+                            headers: {
+                                'X-CSRFToken': csrfToken,
+                                'Content-Type': 'application/json',
+                            },
+                            body: JSON.stringify(formData)
+                        });
+                        
+                        const data = await response.json();
+                        
+                        if (data.success) {
+                            // Close the modal
+                            bootstrap.Modal.getInstance(document.getElementById('editMeasurementModal')).hide();
+                            
+                            // Reload the current page data
+                            loadMeasurements(currentPage, '', pageSize);
+                            showNotification('Measurement updated successfully', 'success');
+                        } else {
+                            showNotification(data.error || 'Error updating measurement', 'danger');
+                        }
+                    } catch (error) {
+                        console.error('Error:', error);
+                        showNotification('Error updating measurement', 'danger');
+                    }
+                });
+            }
+            
+            // Handle delete confirmation
+            const confirmDeleteBtn = document.getElementById('confirm-delete-btn');
+            if (confirmDeleteBtn) {
+                confirmDeleteBtn.addEventListener('click', function() {
+                    if (measurementToDelete) {
+                        deleteMeasurement(measurementToDelete);
+                    }
+                });
+            }
+        });
+
+        // ========== MOST SCALED PRODUCTS FUNCTIONS ==========
+    async function loadMostScaledProducts() {
+        const period = document.getElementById('most-scaled-period').value;
+        
+        // Show loading, hide content
+        document.getElementById('most-scaled-loading').style.display = 'block';
+        document.getElementById('most-scaled-content').style.display = 'none';
+        
+        try {
+            const response = await fetch(`/api/most-scaled-products/?period=${period}`);
+            const data = await response.json();
+            
+            if (data.success) {
+                displayMostScaledProducts(data);
+            } else {
+                showNotification('Error loading statistics', 'danger');
+            }
+        } catch (error) {
+            console.error('Error:', error);
+            showNotification('Error loading most scaled products', 'danger');
+        } finally {
+            document.getElementById('most-scaled-loading').style.display = 'none';
+            document.getElementById('most-scaled-content').style.display = 'block';
+        }
+    }
+
+    function displayMostScaledProducts(data) {
+        // Update summary stats
+        document.getElementById('total-measurements').textContent = data.stats.total_measurements;
+        document.getElementById('unique-products').textContent = data.stats.unique_products;
+        document.getElementById('period-label').textContent = data.stats.period_label;
+        
+        const productsList = document.getElementById('top-products-list');
+        const noProductsMsg = document.getElementById('no-products-message');
+        
+        if (data.products.length === 0) {
+            productsList.innerHTML = '';
+            noProductsMsg.style.display = 'block';
+            return;
+        }
+        
+        noProductsMsg.style.display = 'none';
+        
+        // Generate HTML for each product
+        let html = '';
+        data.products.forEach(product => {
+            // Determine medal color for top 3
+            let rankBadge = '';
+            if (product.rank === 1) {
+                rankBadge = '<span class="badge bg-warning text-dark me-2"><i class="fa-solid fa-crown"></i> #1</span>';
+            } else if (product.rank === 2) {
+                rankBadge = '<span class="badge bg-secondary text-white me-2">#2</span>';
+            } else if (product.rank === 3) {
+                rankBadge = '<span class="badge bg-bronze text-white me-2">#3</span>';
+            } else {
+                rankBadge = `<span class="badge bg-light text-dark me-2">#${product.rank}</span>`;
+            }
+            
+            html += `
+                <div class="list-group-item">
+                    <div class="d-flex align-items-center">
+                        ${rankBadge}
+                        <div>
+                            <span class="fw-semibold">${product.name}</span>
+                            <div class="small text-muted">
+                                <i class="fa-solid fa-scale-balanced me-1"></i>
+                                Avg: ${product.avg_weight} kg
+                            </div>
+                        </div>
+                    </div>
+                    <div class="text-end">
+                        <span class="badge bg-primary rounded-pill">${product.count}x</span>
+                        <div class="small text-muted mt-1">
+                            ${product.total_weight} kg total
+                        </div>
+                    </div>
+                </div>
+            `;
+        });
+        
+        productsList.innerHTML = html;
+    }
+
+        console.log('Scale Reader initialized');
+    </script>
+
+{% endblock %}

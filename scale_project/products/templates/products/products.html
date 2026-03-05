@@ -1,0 +1,366 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block content %}
+
+<div class="card">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <h5 class="mb-0">Products Table</h5>
+      <div class="d-flex gap-2">
+        <!-- Only show Add Product button if admin is active -->
+        {% if request.user.is_active and request.user.status == "Active" %}
+        <button 
+          type="button"
+          class="btn btn-primary" 
+          data-bs-toggle="modal" s
+          data-bs-target="#addProductModal"> 
+          Add Product 
+        </button>
+        {% endif %}
+        <a href="{% url 'export_products_excel' %}" class="btn btn-success"> 
+            <i class="fa-solid fa-file-excel"></i> 
+            Export Excel 
+          </a>
+        <button 
+          type="button" 
+          class="btn btn-warning" 
+          data-bs-toggle="modal" 
+          data-bs-target="#importModal">
+          <i class="fa-solid fa-upload"></i> 
+          Import Excel
+        </button>
+      </div>
+  </div>
+
+  <!-- Show warning message if admin is deactivated -->
+  {% if not request.user.is_active or request.user.status != "Active" %}
+  <div class="alert alert-warning mx-3 mt-3 mb-0">
+    <i class="fas fa-exclamation-triangle me-2"></i>
+    <strong>Your account is deactivated.</strong> You cannot add, edit, or delete products.
+  </div>
+  {% endif %}
+
+  <div class="table-responsive text-nowrap">
+    <table class="table" id="productsTable">
+        <thead>
+            <th class="text-start">Product Name</th>
+            <th class="text-start">Description</th>
+            <th class="text-start">Image</th>
+            <th class="text-center">Actions</th>
+        </thead>
+        <tbody class="table-border-bottom-0">
+            {% comment %} Existing products can be rendered from Django context {% endcomment %}
+            {% for product in products %}
+            <tr>
+                <td>{{ product.name }}</td>
+                <td style="white-space: pre-line;">{{ product.description}}</td>
+                <td>
+                    {% if product.image %}
+                        <a href="#" data-bs-toggle="modal" data-bs-target="#imageModal{{ product.id }}">
+                         <img src="{{ product.image.url }}" alt="{{ product.name }}" style="height: 60px; cursor: pointer;">
+                        </a>
+                    {% else %}
+                    <span class="text-muted">No Image</span>
+                    {% endif %}
+                </td>
+            
+                <td class="text-center">
+                    <!-- Edit button - only show if admin is active -->
+                    {% if request.user.is_active and request.user.status == "Active" %}
+                    <button
+                        class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#editProductModal{{ product.id }}">
+                        <i class="fa-solid fa-pen-to-square"></i>
+                    </button>
+                    {% endif %}
+                    
+                    <!-- Delete button - only show if admin is active -->
+                    {% if request.user.is_active and request.user.status == "Active" %}
+                    <a class="btn btn-sm btn-danger" data-bs-toggle="modal" data-bs-target="#deleteProductModal{{ product.id }}">
+                        <i class="fa-solid fa-trash-can"></i>
+                    </a>
+                    {% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+  </div>
+</div>
+
+{% comment %} Modals {% endcomment %}
+
+<!-- Add Product Modal - Only render if admin is active -->
+{% if request.user.is_active and request.user.status == "Active" %}
+<div class="modal fade" id="addProductModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+
+    <form method="POST" action="{% url 'add_product' %}" enctype="multipart/form-data">
+        {% csrf_token %}
+
+        <div class="modal-header">
+          <h5 class="modal-title">Add New Product</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+
+        <div class="modal-body">
+            <div class="mb-3">
+                <label class="form-label">Product Name</label>
+                {{ form.name }}
+            </div>
+            <div class="mb-3">
+                <label class="form-label">Description</label>
+                {{ form.description }}
+            </div>
+
+        <div class="mb-3">
+                <label class="form-label">Image</label>
+                {{ form.image }}
+            </div>
+        </div>
+
+        <div class="modal-footer">
+          {% comment %} <button type="button" class="btn btn-label-secondary" data-bs-dismiss="modal">
+            Close
+          </button> {% endcomment %}
+          <button type="submit" class="btn btn-primary">
+            <i class="fa-solid fa-check"></i>
+          </button>
+        </div>
+    </form>
+
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<!-- Edit Product Modals - Only render if admin is active -->
+{% if request.user.is_active and request.user.status == "Active" %}
+{% for product in products %}
+<div class="modal fade" id="editProductModal{{ product.id }}" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+
+    <form method="POST" action="{% url 'edit_product' product.id %}" enctype="multipart/form-data">
+        {% csrf_token %}
+
+        <div class="modal-header">
+          <h5 class="modal-title">Edit Product</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+
+        <div class="modal-body">
+            <div class="mb-3">
+                <label class="form-label">Product Name</label>
+                <input class="form-control" name="name" value="{{ product.name }}" required>
+            </div>
+            <div class="mb-3">
+                <label class="form-label">Description</label>
+                <textarea class="form-control" name="description" rows="4" required>{{ product.description }}</textarea>
+            </div> 
+            <div class="mb-3">
+                <label class="form-label">Image</label>
+                <input class="form-control" name="image" type="file">
+                {% if product.image %}
+                <small class="text-muted">Current: {{ product.image.name }}</small>
+                {% endif %}
+            </div>   
+        </div>
+
+        <div class="modal-footer">
+          {% comment %} <button type="button" class="btn btn-label-secondary" data-bs-dismiss="modal">
+            Close
+          </button> {% endcomment %}
+          <button type="submit" class="btn btn-primary">
+            <i class="fa-solid fa-check"></i>
+          </button>
+        </div>   
+    </form>
+    </div>
+  </div>
+</div>
+{% endfor %}
+{% endif %}
+
+<!-- Delete Product Modals - Only render if admin is active -->
+{% if request.user.is_active and request.user.status == "Active" %}
+{% for product in products %}
+<div class="modal fade" id="deleteProductModal{{ product.id }}" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+          <div class="modal-content">
+
+            <form method="POST" action="{% url 'delete_product' product.id %}">
+              {% csrf_token %}
+
+              <div class="modal-header">
+                <h5 class="modal-title text-danger">Delete Product</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+              </div>
+
+              <div class="modal-body">
+                <p>
+                  Are you sure you want to delete
+                  <strong>{{ product.name }}</strong>?
+                </p>
+                <p class="text-muted mb-0">This action cannot be undone.</p>
+              </div>
+
+              <div class="modal-footer">
+                {% comment %} <button
+                  type="button"
+                  class="btn btn-label-secondary"
+                  data-bs-dismiss="modal">
+                  Cancel
+                </button> {% endcomment %}
+                <button type="submit" class="btn btn-danger">
+                  <i class="fa-solid fa-trash-can"></i>
+                </button>
+              </div>
+
+            </form>
+
+          </div>
+        </div>
+      </div>
+{% endfor %}
+{% endif %}
+
+{% comment %} Image modal {% endcomment %}
+  {% for product in products %}
+    {% if product.image %}
+     <div class="modal fade" id="imageModal{{ product.id }}" tabindex="-1" aria-hidden="true">
+      <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h5 class="modal-title"> {{product.name}} </h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+          <div class="modal-body text-center">
+            <img src="{{ product.image.url }}" alt="{{ product.name }}" class="img-fluid">
+          </div>
+        </div>
+      </div>
+     </div>
+    {% endif %}
+{% endfor %}
+
+{% comment %} Import Modal {% endcomment %}
+
+<!-- Import Excel Modal -->
+<div class="modal fade" id="importModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Import Products from Excel</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form method="post" action="{% url 'import_products_excel' %}" enctype="multipart/form-data">
+                {% csrf_token %}
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Select Excel File</label>
+                        <input type="file" name="excel_file" class="form-control" accept=".xlsx,.xls,.csv" required>
+                        <small class="text-muted">Upload Excel file with columns: Name, Description, Category, Price, Stock</small>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">Import Options</label>
+                        <div class="form-check">
+                            <input class="form-check-input" type="radio" name="import_option" id="addNew" value="add" checked>
+                            <label class="form-check-label" for="addNew">
+                                Add new products only (skip existing)
+                            </label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="radio" name="import_option" id="updateExisting" value="update">
+                            <label class="form-check-label" for="updateExisting">
+                                Update existing products (match by name)
+                            </label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="radio" name="import_option" id="replaceAll" value="replace">
+                            <label class="form-check-label" for="replaceAll">
+                                Replace all products (clear existing)
+                            </label>
+                        </div>
+                    </div>
+                    
+                    <div class="alert alert-info">
+                        <i class="fa-solid fa-download"></i> 
+                        <a href="{% url 'download_template' %}" class="alert-link">Download template</a> to see the required format
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-warning">Import Products</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+// Show toast messages if any Django messages exist
+{% if messages %}
+document.addEventListener('DOMContentLoaded', function() {
+  {% for message in messages %}
+    {% if message.tags == 'error' %}
+      toastr.error('{{ message }}');
+    {% elif message.tags == 'success' %}
+      toastr.success('{{ message }}');
+    {% elif message.tags == 'warning' %}
+      toastr.warning('{{ message }}');
+    {% else %}
+      toastr.info('{{ message }}');
+    {% endif %}
+  {% endfor %}
+});
+{% endif %}
+
+// Disable form submission if admin is deactivated
+document.addEventListener('DOMContentLoaded', function() {
+  const isAdminActive = {% if request.user.is_active and request.user.status == "Active" %}true{% else %}false{% endif %};
+  
+  if (!isAdminActive) {
+    // Disable all forms
+    document.querySelectorAll('form').forEach(form => {
+      form.addEventListener('submit', function(e) {
+        e.preventDefault();
+        alert('Your account is deactivated. Cannot perform actions.');
+        return false;
+      });
+    });
+    
+    // Disable modal triggers for action buttons
+    document.querySelectorAll('[data-bs-toggle="modal"]').forEach(button => {
+      button.addEventListener('click', function(e) {
+        if (!isAdminActive) {
+          e.preventDefault();
+          alert('Your account is deactivated. Cannot perform actions.');
+          return false;
+        }
+      });
+    });
+  }
+});
+
+// Add smooth modal transitions
+document.addEventListener('DOMContentLoaded', function() {
+  // Close all other modals when opening a new one
+  const modalButtons = document.querySelectorAll('[data-bs-toggle="modal"]');
+  modalButtons.forEach(button => {
+    button.addEventListener('click', function() {
+      // Close any open modals
+      const openModals = document.querySelectorAll('.modal.show');
+      openModals.forEach(modal => {
+        const bsModal = bootstrap.Modal.getInstance(modal);
+        if (bsModal) {
+          bsModal.hide();
+        }
+      });
+    });
+  });
+});
+</script>
+
+{% endblock %}

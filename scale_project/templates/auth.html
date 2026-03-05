@@ -1,0 +1,37 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en"
+  class="light-style customizer-hide"
+  dir="ltr"
+  data-theme="theme-default"
+  data-assets-path="{% static 'assets/' %}"
+  data-template="vertical-menu-template">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}Login{% endblock %}</title>
+
+  <!-- Vuexy Core CSS -->
+  <link rel="stylesheet" href="{% static 'assets/vendor/css/core.css' %}">
+  <link rel="stylesheet" href="{% static 'assets/vendor/css/theme-default.css' %}">
+  <link rel="stylesheet" href="{% static 'assets/css/demo.css' %}">
+
+  <!-- Page CSS (THIS IS WHY LOGIN LOOKS WRONG WITHOUT IT) -->
+  <link rel="stylesheet" href="{% static 'assets/vendor/css/pages/page-auth.css' %}">
+
+  <!-- Icons -->
+  <link rel="stylesheet" href="{% static 'assets/vendor/fonts/tabler-icons.css' %}">
+</head>
+
+<body>
+
+  {% block content %}{% endblock %}
+
+  <!-- Core JS -->
+  <script src="{% static 'assets/vendor/js/helpers.js' %}"></script>
+  <script src="{% static 'assets/vendor/js/bootstrap.js' %}"></script>
+  <script src="{% static 'assets/js/main.js' %}"></script>
+
+</body>
+</html>

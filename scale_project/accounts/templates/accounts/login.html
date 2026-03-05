@@ -1,0 +1,222 @@
+{% extends "auth.html" %}
+{% block title %}Login{% endblock %}
+{% block content %}
+
+<div class="container-xxl">
+      <div class="authentication-wrapper authentication-basic container-p-y">
+        <div class="authentication-inner py-6">
+          <!-- Login -->
+          <div class="card">
+            <div class="card-body">
+              <!-- Logo -->
+              <div class="app-brand justify-content-center mb-6">
+                <a href="index.html" class="app-brand-link">
+                  <span class="app-brand-logo demo">
+                    <span class="text-primary">
+                      <svg width="32" height="22" viewBox="0 0 32 22" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path
+                          fill-rule="evenodd"
+                          clip-rule="evenodd"
+                          d="M0.00172773 0V6.85398C0.00172773 6.85398 -0.133178 9.01207 1.98092 10.8388L13.6912 21.9964L19.7809 21.9181L18.8042 9.88248L16.4951 7.17289L9.23799 0H0.00172773Z"
+                          fill="currentColor" />
+                        <path
+                          opacity="0.06"
+                          fill-rule="evenodd"
+                          clip-rule="evenodd"
+                          d="M7.69824 16.4364L12.5199 3.23696L16.5541 7.25596L7.69824 16.4364Z"
+                          fill="#161616" />
+                        <path
+                          opacity="0.06"
+                          fill-rule="evenodd"
+                          clip-rule="evenodd"
+                          d="M8.07751 15.9175L13.9419 4.63989L16.5849 7.28475L8.07751 15.9175Z"
+                          fill="#161616" />
+                        <path
+                          fill-rule="evenodd"
+                          clip-rule="evenodd"
+                          d="M7.77295 16.3566L23.6563 0H32V6.88383C32 6.88383 31.8262 9.17836 30.6591 10.4057L19.7824 22H13.6938L7.77295 16.3566Z"
+                          fill="currentColor" />
+                      </svg>
+                    </span>
+                  </span>
+                  <span class="app-brand-text demo text-heading fw-bold">Scale Reader</span>
+                </a>
+              </div>
+              <!-- /Logo -->
+              <h4 class="mb-1">Welcome to Fish port Admin</h4>
+              <p class="mb-6">Please sign-in to your account</p>
+
+              <!-- =========== ADDED: COMPLETE MESSAGE DISPLAY SYSTEM =========== -->
+              
+              <!-- 1. Deactivated Account Warning (from error context) -->
+              {% if error == 'Account Deactivated' %}
+              <div class="alert alert-warning alert-dismissible fade show" role="alert">
+                <div class="d-flex align-items-center">
+                  <i class="icon-base ti tabler-alert-triangle-filled icon-20px me-2 text-warning"></i>
+                  <div>
+                    <h6 class="alert-heading mb-1">Account Deactivated</h6>
+                    <p class="mb-0">{{ error_message|default:"Your account has been deactivated. Please contact an active administrator." }}</p>
+                  </div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+              </div>
+              {% endif %}
+
+              <!-- 2. Invalid Password Warning (from error context) -->
+              {% if error == 'Invalid Password' %}
+              <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                <div class="d-flex align-items-center">
+                  <i class="icon-base ti tabler-lock-x-filled icon-20px me-2 text-danger"></i>
+                  <div>
+                    <h6 class="alert-heading mb-1">Invalid Password</h6>
+                    <p class="mb-0">{{ error_message|default:"The password you entered is incorrect. Please try again." }}</p>
+                  </div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+              </div>
+              {% endif %}
+
+              <!-- 3. Invalid Credentials Warning (from error context) -->
+              {% if error == 'Invalid Credentials' %}
+              <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                <div class="d-flex align-items-center">
+                  <i class="icon-base ti tabler-user-x-filled icon-20px me-2 text-danger"></i>
+                  <div>
+                    <h6 class="alert-heading mb-1">Invalid Credentials</h6>
+                    <p class="mb-0">{{ error_message|default:"Username or password is incorrect. Please check and try again." }}</p>
+                  </div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+              </div>
+              {% endif %}
+
+              <!-- 4. Django Messages System (backup for other messages) -->
+              {% if messages %}
+                {% for message in messages %}
+                  {% if 'deactivated' in message|lower %}
+                  <div class="alert alert-warning alert-dismissible fade show" role="alert">
+                    <div class="d-flex align-items-center">
+                      <i class="icon-base ti tabler-alert-triangle-filled icon-20px me-2 text-warning"></i>
+                      <div>
+                        <h6 class="alert-heading mb-1">Account Deactivated</h6>
+                        <p class="mb-0">{{ message }}</p>
+                      </div>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                  </div>
+                  {% else %}
+                  <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                    <div class="d-flex align-items-center">
+                      <i class="icon-base ti tabler-alert-circle-filled icon-20px me-2 text-danger"></i>
+                      <span>{{ message }}</span>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                  </div>
+                  {% endif %}
+                {% endfor %}
+              {% endif %}
+
+              <!-- =========== END ADDED CODE =========== -->
+
+              <!-- Form -->
+              <form method="POST" class="mb-4">
+                {% csrf_token %}
+
+                <div class="mb-6 form-control-validation">
+                  <label for="username" class="form-label">Username</label>
+                  <input
+                    type="text"
+                    class="form-control"
+                    id="username"
+                    name="username"
+                    placeholder="Enter your username"
+                    autofocus
+                    required
+                  />
+                </div>
+
+                <div class="mb-6 form-password-toggle form-control-validation">
+                  <label class="form-label" for="password">Password</label>
+                  <div class="input-group input-group-merge">
+                    <input
+                      type="password"
+                      id="password"
+                      class="form-control"
+                      placeholder="Enter your passsword"
+                      name="password"
+                      required
+                    />
+                    <span class="input-group-text cursor-pointer">
+                      <i class="icon-base ti tabler-eye-off"></i>
+                    </span>
+                  </div>
+                </div>
+
+                <div class="mb-6">
+                  <button class="btn btn-primary d-grid w-100" type="submit">
+                    Login
+                  </button>
+                </div>
+              </form>
+
+              {% comment %} <p class="text-center">
+                <a href="auth-register-basic.html">
+                  <span>Create an account</span>
+                </a>
+              </p> {% endcomment %}
+
+              {% comment %} <div class="divider my-6">
+                <div class="divider-text">or</div>
+              </div> {% endcomment %}
+
+              <div class="d-flex justify-content-center">
+                <a href="javascript:;" class="btn btn-icon rounded-circle btn-text-facebook me-1_5">
+                  <i class="icon-base ti tabler-brand-facebook-filled icon-20px"></i>
+                </a>
+
+                <a href="javascript:;" class="btn btn-icon rounded-circle btn-text-twitter me-1_5">
+                  <i class="icon-base ti tabler-brand-twitter-filled icon-20px"></i>
+                </a>
+
+                <a href="javascript:;" class="btn btn-icon rounded-circle btn-text-github me-1_5">
+                  <i class="icon-base ti tabler-brand-github-filled icon-20px"></i>
+                </a>
+
+                <a href="javascript:;" class="btn btn-icon rounded-circle btn-text-google-plus">
+                  <i class="icon-base ti tabler-brand-google-filled icon-20px"></i>
+                </a>
+              </div>
+            </div>
+          </div>
+          <!-- /Login -->
+        </div>
+      </div>
+    </div>
+
+<script>
+// Toggle password visibility
+document.addEventListener('DOMContentLoaded', function() {
+  const passwordToggle = document.querySelector('.tabler-eye-off');
+  const passwordInput = document.getElementById('password');
+  
+  if (passwordToggle && passwordInput) {
+    passwordToggle.addEventListener('click', function() {
+      const type = passwordInput.getAttribute('type') === 'password' ? 'text' : 'password';
+      passwordInput.setAttribute('type', type);
+      this.classList.toggle('tabler-eye-off');
+      this.classList.toggle('tabler-eye');
+    });
+  }
+  
+  // Auto-hide alerts after 5 seconds
+  setTimeout(function() {
+    const alerts = document.querySelectorAll('.alert');
+    alerts.forEach(function(alert) {
+      const bsAlert = new bootstrap.Alert(alert);
+      bsAlert.close();
+    });
+  }, 5000);
+});
+</script>
+
+{% endblock %}

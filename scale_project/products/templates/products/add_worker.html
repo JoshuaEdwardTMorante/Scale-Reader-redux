@@ -1,0 +1,169 @@
+{% extends 'base.html' %}
+{% load static %}
+
+
+{% block content %}
+<div class="card">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <h5 class="mb-0">Workers Table</h5>
+    <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addWorkerModal">
+      Add Worker
+    </button>
+  </div>
+
+  <div class="table-responsive text-nowrap">
+    <table class="table table-striped align-middle">
+      <thead class="table-light">
+        <tr>
+          <th class="text-start">Worker Name</th>
+          <th class="text-center">QR Code</th>
+          <th class="text-center">Actions</th>
+        </tr> 
+      </thead>
+      <tbody>
+        {% for worker in workers %}
+          <tr>
+            <td class="text-start">{{ worker.name }}</td>
+            <td class="text-center">
+              {% if worker.qr_code and worker.qr_code.url %}
+                <img src="{{ worker.qr_code.url }}" width="60" alt="QR Code" class="img-thumbnail" style="cursor: pointer;" 
+                data-bs-toggle="modal" data-bs-target="#qrModal{{ worker.id }}">
+              {% else %}
+                <span class="text-muted">No QR</span>
+              {% endif %}
+            </td>
+            <td class="text-center">
+              <button class="btn btn-sm btn-primary me-1" data-bs-toggle="modal" data-bs-target="#editWorkerModal{{ worker.id }}">
+                <i class="fa-solid fa-pen-to-square"></i>
+              </button>
+              <button class="btn btn-sm btn-danger" data-bs-toggle="modal" data-bs-target="#deleteWorkerModal{{ worker.id }}">
+                <i class="fa-solid fa-trash-can"></i>
+              </button>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+
+
+<!-- Add Worker Modal -->
+<div class="modal fade" id="addWorkerModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <form method="POST" action="{% url 'add_worker' %}">
+        {% csrf_token %}
+        <div class="modal-header">
+          <h5 class="modal-title">Add New Worker</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <div class="mb-3">
+            <label class="form-label">Worker Name</label>
+            {{ form.name }}
+          </div>
+        </div>
+        <div class="modal-footer">
+          {% comment %} <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button> {% endcomment %}
+          <button type="submit" class="btn btn-primary">
+            <i class="fa-solid fa-check"></i>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+{% comment %} Edit Modal {% endcomment %}
+{% for worker in workers %}
+<div class="modal fade" id="editWorkerModal{{ worker.id }}" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+
+    <form method="POST" action="{% url 'edit_worker' worker.id %}" enctype="multipart/form-data">
+        {% csrf_token %}
+
+        <div class="modal-header">
+          <h5 class="modal-title">Edit Worker</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+
+        <div class="modal-body">
+            <div class="mb-3">
+                <label class="form-label">Worker Name</label>
+                <input class="form-control" name="name" value="{{ worker.name }}" required>
+            </div>   
+        </div>
+
+        <div class="modal-footer">
+          {% comment %} <button type="button" class="btn btn-label-secondary" data-bs-dismiss="modal">
+            Close
+          </button> {% endcomment %}
+          <button type="submit" class="btn btn-primary">
+            <i class="fa-solid fa-check"></i>
+          </button>
+        </div>   
+    </form>
+    </div>
+  </div>
+</div>
+
+{% comment %} Delete Modal {% endcomment %}
+  <div class="modal fade" id="deleteWorkerModal{{ worker.id }}" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+          <div class="modal-content">
+
+            <form method="POST" action="{% url 'delete_worker' worker.id %}">
+              {% csrf_token %}
+
+              <div class="modal-header">
+                <h5 class="modal-title text-danger">Delete Worker</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+              </div>
+
+              <div class="modal-body">
+                <p>
+                  Are you sure you want to delete
+                  <strong>{{ worker.name }}</strong>?
+                </p>
+                <p class="text-muted mb-0">This action cannot be undone.</p>
+              </div>
+
+              <div class="modal-footer">
+                {% comment %} <button
+                  type="button"
+                  class="btn btn-label-secondary"
+                  data-bs-dismiss="modal">
+                  Cancel
+                </button> {% endcomment %}
+                <button type="submit" class="btn btn-danger">
+                  <i class="fa-solid fa-trash-can"></i>
+                </button>
+              </div>
+
+            </form>
+
+          </div>
+        </div>
+  </div>
+
+{% comment %} Clickable and viewable Image Modal {% endcomment %}
+
+{% for worker in workers %}
+  {% if worker.qr_code %}
+    <div class="modal fade" id="qrModal{{ worker.id }}" tabindex="-1" aria-hidden="true">
+      <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+          <div class="modal-body text-center">
+            <img src="{{ worker.qr_code.url }}" alt="QR Code" class="img-fluid">
+          </div>
+        </div>
+      </div>
+    </div>
+  {% endif %}
+{% endfor %}
+
+{% endfor %}
+{% endblock %}
